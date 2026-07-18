@@ -1,0 +1,61 @@
+﻿ModelId,Model,Feature,ImportanceMean,ImportanceStd,Rank,ValidationDate,ValidationSampleSize
+decision_tree,Decision tree,lag1__rank__pb,0.0015071948013684888,0.00014528453309406442,1,2021-12-31,1000
+decision_tree,Decision tree,log_mv,0.0004065804042640009,8.025922210391778e-05,2,2021-12-31,1000
+decision_tree,Decision tree,roll4std__rank__total_operating_revenue_yoy,0.0,0.0,3,2021-12-31,1000
+decision_tree,Decision tree,lag1__rank__ev_ebitda,0.0,0.0,4,2021-12-31,1000
+decision_tree,Decision tree,value_score,0.0,0.0,5,2021-12-31,1000
+decision_tree,Decision tree,asset_growth_score,0.0,0.0,6,2021-12-31,1000
+decision_tree,Decision tree,cashflow_growth_score,0.0,0.0,7,2021-12-31,1000
+decision_tree,Decision tree,growth_score,0.0,0.0,8,2021-12-31,1000
+decision_tree,Decision tree,growth_at_reasonable_price,0.0,0.0,9,2021-12-31,1000
+decision_tree,Decision tree,rank__pe_adjustment_gap,0.0,0.0,10,2021-12-31,1000
+decision_tree,Decision tree,rank__pcf_definition_gap,0.0,0.0,11,2021-12-31,1000
+decision_tree,Decision tree,rank__profit_vs_revenue_growth,0.0,0.0,12,2021-12-31,1000
+decision_tree,Decision tree,rank__cashflow_vs_profit_growth,0.0,0.0,13,2021-12-31,1000
+decision_tree,Decision tree,rank__total_revenue_vs_revenue_gap,0.0,0.0,14,2021-12-31,1000
+decision_tree,Decision tree,change1__rank__ev_ebitda,0.0,0.0,15,2021-12-31,1000
+decision_tree,Decision tree,positive_rank__pe_ex_nonrecurring,0.0,0.0,16,2021-12-31,1000
+decision_tree,Decision tree,roll4mean__rank__ev_ebitda,0.0,0.0,17,2021-12-31,1000
+decision_tree,Decision tree,roll4std__rank__ev_ebitda,0.0,0.0,18,2021-12-31,1000
+decision_tree,Decision tree,change1__rank__pb,0.0,0.0,19,2021-12-31,1000
+decision_tree,Decision tree,roll4mean__rank__pb,0.0,0.0,20,2021-12-31,1000
+random_forest,Random forest,lag1__rank__pb,0.0004581422936097007,5.020926553953031e-06,1,2021-12-31,1000
+random_forest,Random forest,log_mv,0.00019819839417478669,3.0764603563271375e-06,2,2021-12-31,1000
+random_forest,Random forest,rank__mv,0.00016868144926851514,7.505155932729934e-06,3,2021-12-31,1000
+random_forest,Random forest,lag1__rank__ps_ttm,0.00016005013218152453,5.673367110589633e-06,4,2021-12-31,1000
+random_forest,Random forest,lag1__rank__mv,0.00015921827773929254,7.155828077476389e-06,5,2021-12-31,1000
+random_forest,Random forest,change1__rank__mv,0.00013045833158448206,2.83963516277963e-05,6,2021-12-31,1000
+random_forest,Random forest,roll4mean__rank__mv,0.0001222567320232626,2.7605473970626626e-07,7,2021-12-31,1000
+random_forest,Random forest,change1__rank__ps_ttm,9.606450202874484e-05,3.559749002381152e-05,8,2021-12-31,1000
+random_forest,Random forest,roll4mean__rank__pb,9.003321816099252e-05,3.0155815320190293e-05,9,2021-12-31,1000
+random_forest,Random forest,change1__rank__ev_ebitda,8.466338764892556e-05,8.788254221125946e-06,10,2021-12-31,1000
+random_forest,Random forest,lag1__rank__ev_ebitda,6.774761621433645e-05,9.344647121323213e-06,11,2021-12-31,1000
+random_forest,Random forest,asset_growth_score,5.406623222482809e-05,2.8367557582814618e-06,12,2021-12-31,1000
+random_forest,Random forest,rank__ps_ttm,5.382157029557022e-05,8.444094757864562e-07,13,2021-12-31,1000
+random_forest,Random forest,positive_rank__ev_ebitda,5.079519747455685e-05,2.6203899901100502e-05,14,2021-12-31,1000
+random_forest,Random forest,growth_at_reasonable_price,5.073803479038741e-05,3.924479306416373e-05,15,2021-12-31,1000
+random_forest,Random forest,roll4mean__rank__ev_ebitda,4.679110513665374e-05,1.7871327387800062e-05,16,2021-12-31,1000
+random_forest,Random forest,roll4std__rank__pb,4.581722450390513e-05,5.461440829565567e-06,17,2021-12-31,1000
+random_forest,Random forest,roll4mean__rank__net_assets_yoy,4.415365639250102e-05,1.6460432497408806e-05,18,2021-12-31,1000
+random_forest,Random forest,roll4mean__rank__ps_ttm,4.019055199502852e-05,3.198246139338168e-05,19,2021-12-31,1000
+random_forest,Random forest,roll4mean__rank__total_assets_yoy,3.907477968792539e-05,4.879187149559039e-06,20,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,lag1__rank__ps_ttm,0.0029722969243609204,5.7840657409977125e-05,1,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,lag1__rank__pb,0.0017903909248934702,6.871526708959741e-05,2,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,rank__mv,0.0007014449901638908,3.73075711766202e-05,3,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,change1__rank__ps_ttm,0.0006658621755734756,0.00015760857088616131,4,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,roll4mean__rank__ps_ttm,0.0005283362975231493,8.255705129106561e-07,5,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,log_mv,0.0005282277289558324,0.0001021061722999983,6,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,change1__rank__net_profit_yoy,0.0003938090051886778,0.00012309508158958593,7,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,change1__rank__mv,0.0003928795227731152,1.744915416132531e-05,8,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,roll4std__rank__pb,0.0003832589479849935,9.547020298458775e-05,9,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,lag1__rank__eps_yoy,0.0003565330738340561,3.89975113842117e-05,10,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,roll4mean__rank__mv,0.0003261781902347549,7.249149752672213e-05,11,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,change1__rank__pe_ex_nonrecurring,0.0002944602037210503,8.046274449748092e-05,12,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,value_score,0.00028553150544823047,0.00024051362898165618,13,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,change1__rank__eps_yoy,0.00025925503015572504,4.806986578573258e-05,14,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,lag1__rank__operating_cashflow_yoy,0.00025527034750738586,6.625899469023255e-05,15,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,asset_growth_score,0.00022909329528493505,1.928300090311974e-06,16,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,roll4std__rank__pcf_net_cash,0.0002220202330418669,4.944030723173787e-05,17,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,roll4std__rank__operating_cashflow_yoy,0.0002084946573173707,6.0921846309652805e-05,18,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,rank__net_profit_yoy,0.0001688358896668185,5.4015594977724346e-05,19,2021-12-31,1000
+hist_gradient_boosting,Hist gradient boosting,lag1__rank__ev_ebitda,0.00016731792331289852,6.29407135236959e-05,20,2021-12-31,1000

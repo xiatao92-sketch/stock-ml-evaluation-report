@@ -1,0 +1,511 @@
+spec_version: "1.0"
+artifact_type: "stock_ml_quarterly_strategy_specification"
+
+project:
+  title: "股票横截面机器学习与季度调仓策略"
+  purpose: >-
+    基于 model_data.csv 中的季度股票横截面数据，衍生只使用信号时点可获得信息的模型特征，
+    预测下一季度相对收益，使用统一的时序切分比较基线模型、决策树、随机森林和梯度提升模型，
+    并在测试期形成季度调仓策略、计算逐季收益和核心回测指标。
+  audience: "量化研究与机器学习学习者"
+  language: "zh-CN"
+  research_type: "quarterly_cross_sectional_equity_model"
+
+execution_boundary:
+  spec_only: true
+  inspect_input_schema_only: true
+  create_notebook_now: false
+  execute_notebook_now: false
+  derive_features_now: false
+  train_models_now: false
+  run_backtest_now: false
+  generate_charts_now: false
+  generate_results_now: false
+  note: "本文件只定义后续实现与验收要求；当前不包含任何模型、策略或回测结果。"
+
+artifacts:
+  input_csv: 'D:\Downloads\model_data.csv'
+  planned_notebook: "stock_ml_quarterly_strategy.ipynb"
+  planned_output_directory: "stock_ml_quarterly_strategy_outputs"
+  planned_outputs:
+    - "data_quality_summary.csv"
+    - "feature_dictionary.csv"
+    - "walk_forward_predictions.csv"
+    - "model_metrics.csv"
+    - "quarterly_strategy_returns.csv"
+    - "backtest_summary.csv"
+    - "figures/"
+  output_policy: >-
+    后续执行时才创建计划产物。预测文件必须保存 Date、Code、模型名称、预测分数、真实 Next_Ret、
+    当季横截面分组和是否入选组合，确保收益计算可追溯。
+
+observed_dataset_contract:
+  inspection_scope: "仅对附件进行了只读结构与基础数值契约检查，未生成特征、训练模型或回测。"
+  expected_row_count: 39616
+  expected_column_count: 22
+  expected_raw_feature_count: 19
+  primary_key: ["Date", "Code"]
+  observed_duplicate_primary_key_rows: 0
+  observed_blank_or_nan_cells: 0
+  observed_non_finite_numeric_cells: 0
+  date_column: "Date"
+  date_format_observed: "YYYY/M/D"
+  min_signal_date: "2020-03-31"
+  max_signal_date: "2022-06-30"
+  observed_quarter_count: 10
+  observed_unique_code_count: 4281
+  rows_by_signal_date:
+    "2020-03-31": 3627
+    "2020-06-30": 3667
+    "2020-09-30": 3781
+    "2020-12-31": 3853
+    "2021-03-31": 3916
+    "2021-06-30": 4011
+    "2021-09-30": 4098
+    "2021-12-31": 4173
+    "2022-03-31": 4228
+    "2022-06-30": 4262
+  identifier_columns:
+    - "Date"
+    - "Code"
+  raw_feature_columns:
+    - "企业倍数(EV除EBITDA)"
+    - "市净率PB(MRQ)"
+    - "市现率PCF(现金净流量TTM)"
+    - "市现率PCF(经营现金流TTM)"
+    - "市盈率PE(TTM)"
+    - "市盈率PE(TTM,扣除非经常性损益)"
+    - "市销率PS(TTM)"
+    - "股息率(近12个月)"
+    - "MV"
+    - "净利润同比增长率"
+    - "净资产同比增长率"
+    - "利润总额(同比增长率)"
+    - "基本每股收益(同比增长率)"
+    - "总资产同比增长率"
+    - "现金净流量同比增长率"
+    - "经营活动产生的现金流量净额(同比增长率)"
+    - "营业利润(同比增长率)"
+    - "营业总收入(同比增长率)"
+    - "营业收入(同比增长率)"
+  source_target_column: "Next_Ret"
+  source_target_observed_unit: "小数收益率；例如 0.10 表示 10%（执行前必须确认）"
+  source_target_observed_quantiles:
+    minimum: -0.799900
+    p01: -0.363785
+    p05: -0.258000
+    median: -0.013800
+    p95: 0.449625
+    p99: 0.915710
+    maximum: 6.406600
+
+required_business_confirmations_before_execution:
+  hard_stop_if_unconfirmed: true
+  items:
+    - id: "target_window"
+      question: "Next_Ret 是否严格表示 Date 之后一个自然季度或交易季度的个股简单收益率？"
+      why_it_matters: "决定标签对齐、测试季度命名和是否存在跨期重叠。"
+    - id: "target_adjustment"
+      question: "Next_Ret 是否使用复权价格并包含现金分红？"
+      why_it_matters: "决定收益是否可与股息率特征及基准收益直接比较。"
+    - id: "feature_asof"
+      question: "每个财务与估值字段是否为历史时点可得值，而不是使用后续修订数据回填？"
+      why_it_matters: "若不是点时数据，会产生前视偏差。"
+    - id: "market_scope"
+      question: "Code 是否全部代表中国 A 股，且样本是否包含当时已上市但后来退市的股票？"
+      why_it_matters: "决定交易成本、涨跌停规则和幸存者偏差判断。"
+    - id: "universe_rule"
+      question: "每个 Date 的股票池形成规则是什么，是否在当时即可确定？"
+      why_it_matters: "防止使用未来信息筛选股票池。"
+
+research_validity_gates:
+  point_in_time_data:
+    severity: "critical"
+    preferred_rule: >-
+      增加 announcement_date 或 effective_date；对每个信号日，只允许使用 available_at <= signal_timestamp 的最新记录。
+    proxy_rule_when_availability_date_is_missing: >-
+      仅用于教学研究：将所有财务同比增长字段按 Code 至少滞后 1 个季度；估值字段必须确认是历史截面快照。
+      输出中标记 proxy_point_in_time=true，不得声称策略可实盘执行。
+    no_go_rule: "若既无法确认历史截面，也不接受保守滞后代理，则停止建模。"
+  survivorship_bias:
+    severity: "critical"
+    rule: >-
+      股票池必须按各历史信号日构造；若数据来自当前存续股票回溯，则只可作为教学样例，不得用于投资结论。
+  independent_time_evidence:
+    severity: "high"
+    observed_condition: "仅有 10 个季度横截面，测试期只能保留 2 个季度。"
+    minimum_viable_demo: "允许生成描述性测试结果，但明确样本期过短。"
+    recommended_research_minimum: "至少 20 个训练季度、8 个测试季度，并覆盖上涨、下跌和震荡阶段。"
+    model_selection_no_go: >-
+      测试季度少于 8 个时，不根据 Sharpe、年化收益或单一季度胜负宣布某模型稳定优于其他模型。
+  tradability:
+    severity: "high"
+    observed_gap: "附件没有价格、成交额、停牌、ST、上市天数、涨跌停和可交易状态字段。"
+    rule: >-
+      当前数据只能形成理论横截面组合。若要声明可交易回测，必须补充上述字段，并使用信号后可成交价格。
+
+prediction_target_design:
+  label_timestamp: "Date 对应的季度信号日"
+  prediction_horizon: "Date 之后 1 个季度"
+  primary_target:
+    id: "next_quarter_cross_sectional_excess_return"
+    formula: "y_i,t = Next_Ret_i,t - median_i(Next_Ret_i,t within Date=t)"
+    unit: "decimal_return"
+    rationale: >-
+      去除每个季度共同市场方向，令模型主要学习个股相对排序；交易策略仍使用原始 Next_Ret 计算真实组合收益。
+    target_outlier_policy: >-
+      只在训练折内，按每个 Date 对 y 做 1%/99% 缩尾；测试集真实收益不得缩尾，
+      以免人为改善回测结果。
+  secondary_targets:
+    - id: "next_quarter_return_rank"
+      formula: "y_rank_i,t = percentile_rank(Next_Ret_i,t within Date=t)"
+      use: "排序稳健性与 Rank IC 评估，不作为默认收益替代值。"
+    - id: "top_quintile_label"
+      formula: "1 if y_rank_i,t >= 0.80 else 0"
+      use: "可选分类模型敏感性分析；不得与回归模型混用不同测试样本。"
+  forbidden_targets:
+    - "不得把当前季度或未来季度的任何收益衍生值放入特征。"
+    - "不得使用全样本分位点生成依赖未来时期的标签阈值。"
+
+feature_engineering:
+  identifier_policy:
+    - "Date 仅用于时间切分和横截面变换，不直接作为数值特征。"
+    - "Code 仅用于分组、滞后和审计，不做 one-hot 编码，避免记忆个股身份。"
+  feature_families:
+    - id: "cross_sectional_raw_ranks"
+      inputs: "全部 19 个原始自变量"
+      derivation: >-
+        在每个 Date 内先处理非有限值，再缩尾至当期 1%/99% 分位数，转换为 [0,1] 横截面百分位排名。
+      rationale: "降低极端估值倍数与增长率的影响，并使不同量纲可比较。"
+    - id: "size_features"
+      outputs:
+        - "log_mv = log1p(max(MV, 0))"
+        - "mv_rank = percentile_rank(log_mv within Date)"
+    - id: "valuation_validity_flags"
+      rule: >-
+        PE、扣非 PE、EV/EBITDA 和 PCF 小于等于 0 时，不解释为低估；分别生成 positive_multiple 标记，
+        倍数排名仅在正值样本中计算，其余作为缺失并由训练管线处理。
+    - id: "composite_scores"
+      outputs:
+        - name: "value_score"
+          formula: >-
+            正向股息率排名与 PB、PS、正值 PE、正值扣非 PE、正值 EV/EBITDA 的反向排名均值；
+            至少 3 个有效分量。
+        - name: "growth_score"
+          formula: "全部同比增长率横截面排名的均值；同时保留利润、收入、资产和现金流子分数。"
+        - name: "growth_at_reasonable_price"
+          formula: "growth_score + value_score - 1"
+    - id: "spread_features"
+      outputs:
+        - "pe_adjustment_gap = PE_TTM - PE_TTM_ex_nonrecurring"
+        - "pcf_definition_gap = PCF_net_cash - PCF_operating_cash"
+        - "profit_vs_revenue_growth = operating_profit_yoy - operating_revenue_yoy"
+        - "cashflow_vs_profit_growth = operating_cashflow_yoy - net_profit_yoy"
+        - "total_revenue_vs_revenue_gap = total_operating_revenue_yoy - operating_revenue_yoy"
+      transform: "原始差值生成后，再在当期横截面缩尾并排名。"
+    - id: "historical_dynamics"
+      eligible_inputs: "通过 point-in-time 门槛后的原始或代理可得特征"
+      outputs:
+        - "lag_1q"
+        - "change_1q"
+        - "rolling_mean_4q"
+        - "rolling_std_4q"
+      grouping: "按 Code 排序后计算"
+      minimum_periods:
+        lag_1q: 1
+        rolling_4q: 3
+      leakage_rule: "滚动窗口只允许包含当前信号时点已经可得的值。"
+  redundancy_policy:
+    - "若营业总收入同比与营业收入同比在训练期完全相同，只保留一个，并记录被删除字段。"
+    - "零方差、近零方差和绝对相关系数大于 0.98 的重复特征，只根据训练折判断。"
+  missing_value_policy:
+    - "当前附件未观察到缺失值，但后续管线必须保留缺失处理。"
+    - "横截面排名前，用当期可用股票的中位数填补，并生成 missing_indicator。"
+    - "若当期某特征缺失率超过 30%，该特征在该期停用并记录。"
+  forbidden_features:
+    - "Next_Ret 及其任何变换"
+    - "使用未来季度计算的均值、标准差、排名、行业或市场统计量"
+    - "测试期目标、测试期模型残差或全样本特征重要性筛选结果"
+
+universe_and_portfolio_eligibility:
+  model_universe:
+    - "主键唯一且 Date、Code、Next_Ret 合法。"
+    - "执行时不得因为测试期 Next_Ret 缺失而在预测前筛股；标签只用于事后评估。"
+  portfolio_universe_proxy:
+    - "在每个 Date 排除 MV 最低 20% 股票，作为最低限度的小市值与流动性代理。"
+    - "通过特征可用率门槛，且模型分数非空。"
+  limitation: "没有真实成交额和交易状态时，该股票池规则不代表真实可交易过滤。"
+
+time_split_and_validation:
+  rule: "所有切分按完整 Date 分组；同一季度的股票不得跨训练集、验证集和测试集。"
+  shuffle: false
+  random_row_split_forbidden: true
+  development_period:
+    start: "2020-03-31"
+    end: "2021-12-31"
+    quarter_count: 8
+  outer_test_signal_dates:
+    - "2022-03-31"
+    - "2022-06-30"
+  model_selection_folds:
+    - train: ["2020-03-31", "2020-06-30", "2020-09-30", "2020-12-31"]
+      validate: ["2021-03-31"]
+    - train: ["2020-03-31", "2020-06-30", "2020-09-30", "2020-12-31", "2021-03-31"]
+      validate: ["2021-06-30"]
+    - train: ["2020-03-31", "2020-06-30", "2020-09-30", "2020-12-31", "2021-03-31", "2021-06-30"]
+      validate: ["2021-09-30"]
+    - train: ["2020-03-31", "2020-06-30", "2020-09-30", "2020-12-31", "2021-03-31", "2021-06-30", "2021-09-30"]
+      validate: ["2021-12-31"]
+  test_walk_forward:
+    - predict_date: "2022-03-31"
+      fit_dates: "所有严格早于 2022-03-31 且标签在预测时已完整实现的日期"
+    - predict_date: "2022-06-30"
+      fit_dates: "所有严格早于 2022-06-30 且标签在预测时已完整实现的日期"
+  label_availability_rule: >-
+    必须先定义 signal_timestamp 和 Next_Ret 的收益终点；只有在收益终点早于或等于预测时点时，
+    对应历史标签才允许进入训练。边界不清楚时额外留出 1 个季度 embargo。
+  test_isolation:
+    - "超参数、特征清单、组合分位数和交易成本假设在查看测试结果前冻结。"
+    - "2022-03-31 的测试结果可在 2022-06-30 滚动训练时成为历史标签，但不得据此更改超参数。"
+
+implementation_stack:
+  language: "Python 3"
+  required_packages:
+    - "pandas"
+    - "numpy"
+    - "scikit-learn"
+    - "scipy"
+    - "matplotlib"
+    - "seaborn"
+  reproducibility:
+    random_state: 42
+    deterministic_date_splits: true
+    n_jobs_for_reproducible_release: 1
+    n_jobs_for_exploration: -1
+
+models:
+  comparison_principles:
+    - "所有模型使用相同的训练日期、测试日期、股票池、目标和可用特征。"
+    - "所有预处理在每个训练折内拟合；不得使用测试目标。"
+    - "仅使用小型预设参数网格，避免在 8 个开发季度上过度调参。"
+    - "模型选择主指标为验证期平均 Rank IC；净多头超额收益作为次级参考。"
+  definitions:
+    - id: "dummy_median"
+      display_name: "中位数基线"
+      estimator: "sklearn.dummy.DummyRegressor(strategy='median')"
+      purpose: "验证复杂模型是否真正超过无信息预测。"
+    - id: "ridge"
+      display_name: "岭回归"
+      estimator: "sklearn.linear_model.Ridge"
+      preprocessing: ["median_imputer", "missing_indicators", "standard_scaler"]
+      parameter_grid:
+        alpha: [0.1, 1.0, 10.0]
+      purpose: "可解释的线性基线。"
+    - id: "decision_tree"
+      display_name: "决策树"
+      estimator: "sklearn.tree.DecisionTreeRegressor"
+      preprocessing: ["median_imputer", "missing_indicators"]
+      parameter_grid:
+        max_depth: [3, 5, 7]
+        min_samples_leaf: [50, 100, 200]
+      purpose: "可解释的非线性基线，并通过深度和叶节点样本限制控制过拟合。"
+    - id: "random_forest"
+      display_name: "随机森林"
+      estimator: "sklearn.ensemble.RandomForestRegressor"
+      preprocessing: ["median_imputer", "missing_indicators"]
+      fixed_parameters:
+        n_estimators: 500
+        max_features: "sqrt"
+        bootstrap: true
+        random_state: 42
+      parameter_grid:
+        max_depth: [5, 8, null]
+        min_samples_leaf: [20, 50, 100]
+      purpose: "比较集成树相对单棵决策树的方差降低效果。"
+    - id: "hist_gradient_boosting"
+      display_name: "直方图梯度提升树"
+      estimator: "sklearn.ensemble.HistGradientBoostingRegressor"
+      preprocessing: ["median_imputer", "missing_indicators"]
+      parameter_grid:
+        learning_rate: [0.03, 0.05]
+        max_leaf_nodes: [15, 31]
+        l2_regularization: [0.0, 1.0]
+      purpose: "作为另一类树集成模型，检验提升方法是否优于随机森林。"
+
+predictive_evaluation:
+  evaluation_unit: "每个测试 Date 的横截面，再跨季度汇总"
+  primary_metric:
+    name: "Rank IC"
+    formula: "SpearmanCorr(predicted_score, Next_Ret) within each Date"
+    aggregation: "逐季值、均值、标准差和 ICIR；测试少于 8 季时 ICIR 仅作描述。"
+  secondary_metrics:
+    - "Pearson IC"
+    - "MAE"
+    - "RMSE"
+    - "R-squared，允许为负且不得省略"
+    - "预测最高 10% 与全股票池的实际收益差"
+    - "预测分位数组合的单调性"
+  overfit_diagnostics:
+    - "按模型比较训练期与验证期 Rank IC 差距。"
+    - "记录决策树深度、叶节点数量和随机森林训练/验证差距。"
+    - "不根据测试期特征重要性重新选特征。"
+  comparison_table_columns:
+    - "Model"
+    - "TestQuarterCount"
+    - "MeanRankIC"
+    - "RankICStd"
+    - "ICIR_diagnostic"
+    - "MAE"
+    - "RMSE"
+    - "R2"
+    - "TopDecileExcessReturnGross"
+    - "TopDecileExcessReturnNet"
+
+trading_strategy:
+  signal: "每个模型的预测 next_quarter_cross_sectional_excess_return"
+  rebalance_frequency: "quarterly"
+  execution_timing: >-
+    在 Date 对应季度结束、所有允许特征已可得之后的首个可成交时点调仓；
+    不得假设能以生成信号所用的同一收盘价成交。
+  primary_strategy:
+    name: "top_decile_long_only_equal_weight"
+    selection: "在 portfolio_universe_proxy 内选择模型分数最高 10%"
+    weighting: "equal_weight"
+    cash_policy: "组合权重之和为 1；无足够标的时持有现金并记录。"
+  diagnostic_strategy:
+    name: "top_bottom_decile_long_short"
+    long_leg: "模型分数最高 10%，权重合计 +1"
+    short_leg: "模型分数最低 10%，权重合计 -1"
+    use: "仅衡量因子排序能力；A 股融券约束未建模，不视为可执行策略。"
+  benchmark:
+    name: "eligible_universe_equal_weight"
+    formula: "每个 Date 对可投资代理股票池的 Next_Ret 等权平均"
+  turnover:
+    formula: "one_way_turnover_t = 0.5 * sum_i(abs(w_i,t - w_i,t-1))"
+    first_period_policy: "从现金到首期组合计为 100% 单边换手。"
+  transaction_costs:
+    base_case_bps_per_one_way_turnover: 20
+    sensitivity_bps: [0, 10, 20, 50]
+    formula: "net_return_t = gross_return_t - one_way_turnover_t * cost_bps / 10000"
+    limitation: "执行前若确认为 A 股，应进一步拆分买入成本、卖出印花税、滑点和冲击成本。"
+  quarterly_return_output:
+    required_columns:
+      - "SignalDate"
+      - "RealizedReturnPeriod"
+      - "Model"
+      - "Strategy"
+      - "EligibleCount"
+      - "HoldingCount"
+      - "GrossReturn"
+      - "Turnover"
+      - "TransactionCost"
+      - "NetReturn"
+      - "BenchmarkReturn"
+      - "ExcessReturn"
+      - "RankIC"
+
+backtest_evaluation:
+  return_frequency: "quarterly"
+  annualization_factor: 4
+  required_metrics:
+    - "累计收益率"
+    - "年化收益率；测试少于 8 季时标记 diagnostic_only"
+    - "年化波动率；测试少于 8 季时标记 diagnostic_only"
+    - "Sharpe ratio，默认无风险利率为 0；测试少于 8 季时标记 diagnostic_only"
+    - "最大回撤"
+    - "Calmar ratio；测试少于 8 季时标记 diagnostic_only"
+    - "季度胜率"
+    - "平均季度换手率"
+    - "累计交易成本"
+    - "相对等权基准的累计超额收益"
+    - "Information ratio；测试少于 8 季时标记 diagnostic_only"
+  required_tables:
+    - id: "quarterly_returns"
+      content: "按测试信号日、模型和策略展示毛收益、成本、净收益、基准和超额收益。"
+    - id: "model_comparison"
+      content: "统一展示预测指标与策略指标，不预设胜出模型。"
+    - id: "decile_monotonicity"
+      content: "每个模型的预测十分位实际平均收益，检查排序单调性。"
+  required_charts:
+    - id: "cumulative_net_value"
+      chart: "line"
+      title: "测试期策略净值与等权基准"
+      requirements: ["起点统一为 1", "显示交易成本后的净收益", "不得连接训练期收益"]
+    - id: "quarterly_return_comparison"
+      chart: "grouped_bar"
+      title: "各模型测试期季度净收益率"
+    - id: "drawdown"
+      chart: "underwater"
+      title: "测试期回撤"
+    - id: "rank_ic_by_quarter"
+      chart: "bar"
+      title: "各模型逐季度 Rank IC"
+    - id: "decile_returns"
+      chart: "line_or_bar"
+      title: "预测分位数与实际收益的单调性"
+    - id: "turnover_and_cost"
+      chart: "bar"
+      title: "季度换手率与交易成本"
+    - id: "feature_importance"
+      chart: "horizontal_bar"
+      title: "模型特征重要性"
+      requirements:
+        - "树模型优先使用仅在验证期计算的 permutation importance。"
+        - "内置 impurity importance 只作补充，明确其偏向高基数连续特征。"
+        - "重要性不得解释为因果关系。"
+
+model_selection_and_reporting:
+  selection_order:
+    - "先检查数据与点时有效性门槛。"
+    - "再按开发期 walk-forward 平均 Rank IC 选择超参数。"
+    - "若 Rank IC 接近，优先更简单、验证波动更小、换手更低的模型。"
+    - "测试期只做一次最终比较，不基于测试结果返工参数。"
+  conclusion_rules:
+    - "不得预先假设随机森林优于决策树。"
+    - "必须同时报告无信息基线和线性基线。"
+    - "测试期仅 2 季时，只能描述结果，不能宣称统计显著或稳定有效。"
+    - "若模型预测指标改善但净收益未改善，应优先检查换手、成本和排序集中度。"
+
+planned_notebook_outline:
+  - "1. 研究目标、执行边界与待确认口径"
+  - "2. 参数、随机种子与文件路径"
+  - "3. 加载数据并验证 observed_dataset_contract"
+  - "4. 检查点时可得性、股票池和标签对齐"
+  - "5. 按日期切分开发期与测试期"
+  - "6. 在训练折内衍生特征与预处理"
+  - "7. 开发期 walk-forward 选择模型参数"
+  - "8. 测试期逐季度滚动预测"
+  - "9. 形成组合并计算逐季度毛收益与净收益"
+  - "10. 汇总预测指标、回测指标与图形"
+  - "11. 比较模型、解释局限并给出 Go/No-Go 结论"
+
+acceptance_criteria:
+  spec_acceptance:
+    - "文件可被 YAML 解析器成功读取。"
+    - "明确本次只创建 spec，不训练、不回测、不生成结果。"
+    - "数据契约与附件的 39,616 行、22 列、10 个季度和 19 个原始特征一致。"
+    - "主应变量由 Next_Ret 构造为下一季度横截面超额收益。"
+    - "特征设计覆盖原始排名、规模、估值有效性、复合因子、差值和历史动态。"
+    - "明确防止财务公告日泄漏、标签泄漏、随机行切分和测试集调参。"
+    - "测试信号日固定为 2022-03-31 和 2022-06-30，并要求逐季输出收益。"
+    - "统一比较中位数基线、岭回归、决策树、随机森林和梯度提升树。"
+    - "交易策略、基准、换手、成本、收益公式和图形均有明确口径。"
+    - "对仅 2 个测试季度的统计局限设置明确披露和 No-Go 规则。"
+  future_execution_acceptance:
+    - "Notebook 可从第一格到最后一格顺序执行，无隐藏状态。"
+    - "任一硬性业务确认未通过时停止并说明，不静默假设。"
+    - "同一 Date 的股票只属于一个时间分区。"
+    - "每个测试季度的模型只使用当时已经实现的历史标签。"
+    - "所有预处理和特征筛选仅在训练折内拟合。"
+    - "每个模型均生成完整的逐股预测、逐季预测指标和逐季策略收益。"
+    - "季度收益表可由逐股权重与 Next_Ret 独立复算。"
+    - "累计净值与季度净收益复利计算一致。"
+    - "模型比较结论只引用真实输出，并保留数据和交易可执行性限制。"
+
+non_goals:
+  - "本次不创建或执行 Notebook。"
+  - "本次不下载补充数据。"
+  - "不进行日频择时、分钟级交易或盘中执行模拟。"
+  - "不进行大规模超参数搜索、深度学习或自动化模型部署。"
+  - "不在缺少点时数据和可交易字段时宣称策略可用于实盘。"
+  - "不把特征重要性解释为财务变量对未来收益的因果效应。"

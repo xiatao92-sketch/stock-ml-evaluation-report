@@ -1,0 +1,10 @@
+﻿Check,Passed,Evidence
+prediction_row_count,True,42450 vs 42450
+prediction_key_unique,True,duplicates=0
+test_dates_exact,True,"2022-03-31,2022-06-30"
+walk_forward_fit_end_before_predict,True,max_gap_days=91
+gross_return_recomputed,True,max_abs_diff=2.082e-16
+turnover_recomputed,True,max_abs_diff=0.000e+00
+net_return_formula,True,max_abs_diff=0.000e+00
+cumulative_return_recomputed,True,max_abs_diff=0.000e+00
+figures_rendered,True,"count=7, bad=[]"
